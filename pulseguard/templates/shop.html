@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Smart shirt{% endblock %}
+{% block content %}
+<h1>Smart shirt</h1>
+<p class="sub">Design your shirt. The drawing and the price are computed in Python; the server recomputes the price of every order.</p>
+
+<form method="post" id="shop-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="grid">
+    <div class="card">
+      <div class="shirts">
+        <div><div class="small muted">Front</div><div id="front">{{ front | safe }}</div></div>
+        <div><div class="small muted">Back</div><div id="back">{{ back | safe }}</div></div>
+      </div>
+      <p id="summary" class="small">{{ o.describe(d) }}</p>
+      <table>
+        <tr><td>Unit price</td><td id="unit">{{ money(q.unit) }}</td></tr>
+        <tr><td>Subtotal</td><td id="subtotal">{{ money(q.subtotal) }}</td></tr>
+        <tr><td>Shipping</td><td id="shipping">{{ money(q.shipping) }}</td></tr>
+        <tr><th>Total</th><th id="total">{{ money(q.total) }}</th></tr>
+      </table>
+      <p class="small muted">Free shipping from {{ money(o.PRICE.free_shipping_from) }}. Payment on delivery.</p>
+    </div>
+
+    <div class="card">
+      <h2>Colours</h2>
+      <div class="swatches">{% for hex, name in o.COLORS.items() %}
+        <label title="{{ name }}"><input type="radio" name="color" value="{{ hex }}" {{ 'checked' if d.color == hex }}><span style="background:{{ hex }}"></span></label>{% endfor %}</div>
+      <div class="small muted">Accent</div>
+      <div class="swatches">{% for hex, name in o.ACCENTS.items() %}
+        <label title="{{ name }}"><input type="radio" name="accent" value="{{ hex }}" {{ 'checked' if d.accent == hex }}><span style="background:{{ hex }}"></span></label>{% endfor %}</div>
+      <div class="form-grid">
+        <label>Size <select name="size">{% for s in o.SIZES %}<option {{ 'selected' if d.size == s }}>{{ s }}</option>{% endfor %}</select></label>
+        <label>Fit <select name="fit">{% for k, v in o.FITS.items() %}<option value="{{ k }}" {{ 'selected' if d.fit == k }}>{{ v }}</option>{% endfor %}</select></label>
+        <label>Sleeves <select name="sleeves">{% for k, v in o.SLEEVES.items() %}<option value="{{ k }}" {{ 'selected' if d.sleeves == k }}>{{ v }}{{ ' (+%d MAD)' % o.PRICE.long if k == 'long' }}</option>{% endfor %}</select></label>
+        <label>Neck <select name="collar">{% for k, v in o.COLLARS.items() %}<option value="{{ k }}" {{ 'selected' if d.collar == k }}>{{ v }}</option>{% endfor %}</select></label>
+        <label>Name on the back (+{{ o.PRICE.name }}) <input name="name" maxlength="12" value="{{ d.name }}" style="text-transform:uppercase"></label>
+        <label>Number (+{{ o.PRICE.number }}) <input type="number" name="number" min="0" max="99" value="{{ d.number if d.number is not none }}"></label>
+        <label>Quantity <input type="number" name="quantity" min="1" max="{{ o.MAX_QTY }}" value="{{ q.quantity }}"></label>
+      </div>
+      <h2>Sensor pack</h2>
+      {% for k, p in o.PACKS.items() %}
+      <label class="check"><input type="radio" name="pack" value="{{ k }}" {{ 'checked' if d.pack == k }}>
+        <span><strong>{{ p.label }}</strong> {{ '+%d MAD' % p.price if p.price else '(included)' }} · <span class="small muted">{{ p.sensors | join(', ') }}</span></span></label>
+      {% endfor %}
+      <h2 style="margin-top:1rem">{{ o.EDGE_AI.label }} (+{{ o.EDGE_AI.price }} MAD)</h2>
+      <label class="check"><input type="checkbox" name="edge_ai" value="true" {{ 'checked' if d.edge_ai }}>
+        <span class="small">{{ o.EDGE_AI.parts | join('. ') }}.</span></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Delivery</h2>
+    <div class="form-grid">
+      {% for key, label in [('full_name', 'Full name'), ('phone', 'Phone'), ('address', 'Address'), ('city', 'City'), ('postal_code', 'Postal code (optional)')] %}
+      <label>{{ label }} <input name="{{ key }}" value="{{ delivery[key] or '' }}">
+        {% if errors[key] %}<span class="error-text">{{ errors[key] }}</span>{% endif %}</label>
+      {% endfor %}
+    </div>
+    <button name="action" value="order">Send my order</button>
+    <span class="small muted">No payment now: the PulseGuard team calls you to confirm.</span>
+  </div>
+</form>
+
+<div class="card">
+  <h2>My orders</h2>
+  <table>
+    <tr><th>Date</th><th>Shirt</th><th>Qty</th><th>Total</th><th>Status</th><th></th></tr>
+    {% for od in orders %}
+    <tr><td>{{ od.created_at[:10] }}</td><td class="small">{{ o.describe(od.design) }}</td><td>{{ od.quantity }}</td>
+      <td>{{ money(od.total) }}</td><td>{{ o.STATUS[od.status] }}</td>
+      <td>{% if od.status == 'received' %}<form method="post" action="{{ url_for('cancel_order', order_id=od.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">Cancel</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">No order yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// live preview: the server draws the shirt and computes the price
+const form = document.getElementById("shop-form");
+let pending = null;
+form.addEventListener("input", () => {
+  clearTimeout(pending);
+  pending = setTimeout(async () => {
+    const res = await fetch("/api/shop/preview", { method: "POST", headers: { "X-CSRF-Token": CSRF }, body: new FormData(form) });
+    if (!res.ok) return;
+    const p = await res.json();
+    for (const k of ["front", "back"]) document.getElementById(k).innerHTML = p[k];
+    for (const k of ["unit", "subtotal", "shipping", "total", "summary"]) document.getElementById(k).textContent = p[k];
+  }, 150);
+});
+</script>
+{% endblock %}

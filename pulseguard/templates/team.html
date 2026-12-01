@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Team{% endblock %}
+{% block content %}
+<h1>Team</h1>
+<p class="sub">Teammates who share their status see each other live. An urgent alert warns the whole team, with the location if it is shared.</p>
+<div id="team-urgent" class="urgent-banner" hidden></div>
+
+{% if not team %}
+<div class="grid">
+  <form class="card" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="create">
+    <h2>Create a team</h2>
+    <label>Team name <input name="name" maxlength="40" placeholder="Sunday runners"></label>
+    <button>Create</button>
+  </form>
+  <form class="card" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="join">
+    <h2>Join a team</h2>
+    <label>Team code <input name="code" maxlength="6" required style="text-transform:uppercase"></label>
+    <button>Join</button>
+  </form>
+</div>
+{% else %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">{{ team.name }}</h2>
+    <span>Invite code: <strong style="font-size:1.2rem;letter-spacing:.1em">{{ team.code }}</strong></span>
+  </div>
+  <table style="margin-top:1rem" id="members">
+    <tr><th>Runner</th><th>Status</th><th>Heart rate</th><th>Alerts</th></tr>
+    {% for m in members %}
+    <tr><td>{{ m.name }} <span class="muted small">@{{ m.username }}</span></td>
+      <td>{% if m.urgent %}<span class="pill bad">Urgent</span>{% elif m.state == 'alert' %}<span class="pill">Alert</span>
+          {% elif m.state == 'ok' %}<span class="pill ok">Running, OK</span>{% else %}<span class="muted">Offline</span>{% endif %}</td>
+      <td>{{ m.hr or '–' }}</td><td class="small">{{ (m.alerts or []) | join(', ') or '–' }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="small muted">This page refreshes every 5 seconds.</p>
+  <form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="leave">
+    <button class="ghost">Leave the team</button></form>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if team %}<script>setTimeout(() => location.reload(), 5000);</script>{% endif %}{% endblock %}

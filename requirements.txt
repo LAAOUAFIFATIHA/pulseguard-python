@@ -1,0 +1,5 @@
+flask>=3.1
+numpy>=2.0
+openpyxl>=3.1
+google-genai>=1.0
+pytest>=8.0

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Run{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('history') }}">← History</a></p>
+<h1>Run of {{ run.started_at[:16].replace('T', ' ') }}</h1>
+<p class="sub">{{ scenarios[run.scenario].label if run.scenario in scenarios else run.scenario }}</p>
+
+<div class="stats card">
+  <div class="stat"><div class="k">Duration</div><div class="v">{{ '%d:%02d' % (run.seconds // 60, run.seconds % 60) }}</div></div>
+  <div class="stat"><div class="k">Distance</div><div class="v">{{ '%.2f' % (run.distance_m / 1000) }} km</div></div>
+  <div class="stat"><div class="k">Avg HR</div><div class="v">{{ run.avg_hr or '–' }}</div></div>
+  <div class="stat"><div class="k">Max HR</div><div class="v">{{ run.max_hr or '–' }}</div></div>
+  <div class="stat"><div class="k">Endurance</div><div class="v">{{ run.endurance }}</div></div>
+  <div class="stat"><div class="k">Rating</div><div class="v">{{ '+' if run.rating_delta >= 0 }}{{ run.rating_delta }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Heart rate, every 10 seconds</h2>
+  {% if chart %}
+  <svg viewBox="0 0 600 160" style="width:100%;height:180px" role="img" aria-label="Heart rate chart">
+    <polyline fill="none" stroke="#b23a48" stroke-width="2.5" points="{{ chart.points }}"/>
+    <text x="5" y="12" font-size="11" fill="currentColor">{{ chart.hi }} bpm</text>
+    <text x="5" y="158" font-size="11" fill="currentColor">{{ chart.lo }} bpm</text>
+  </svg>
+  {% else %}<p class="muted">No heart rate in this run (signal lost).</p>{% endif %}
+  <table>
+    <tr><th>Block</th><th>Avg HR</th><th>Rhythm CV</th><th>Temp.</th><th>Movement</th><th>ML model says</th><th>Alerts</th></tr>
+    {% for b in run.blocks %}
+    <tr><td>{{ loop.index }}</td><td>{{ b.avg_hr or '–' }}</td><td>{{ b.rr_cv if b.rr_cv is not none else '–' }}</td>
+      <td>{{ b.avg_temp_c or '–' }}</td><td>{{ b.motion or '–' }}</td><td>{{ b.ml_label or '–' }}</td>
+      <td class="small">{{ b.alerts | join(', ') or '–' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Rating</h2>
+    <ul>{% for r in run.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+  </div>
+  <div class="card">
+    <h2>Share</h2>
+    <p class="muted small">Shared runs appear in your friends' feed (without any ECG).</p>
+    <form method="post" action="{{ url_for('share_run', run_id=run.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="{{ 'ghost' if run.shared }}">{{ 'Stop sharing' if run.shared else 'Share with friends' }}</button>
+    </form>
+  </div>
+</div>
+{% if run.report %}<div class="card"><h2>Doctor report</h2><pre class="answer">{{ run.report }}</pre></div>{% endif %}
+{% endblock %}

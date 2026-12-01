@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Live monitor{% endblock %}
+{% block content %}
+<h1>Live monitor</h1>
+<p class="sub">The smart shirt is simulated in Python. Rules check every beat; the AI explains what they found.</p>
+
+<div id="team-urgent" class="urgent-banner" hidden></div>
+
+<div class="card">
+  <div class="row">
+    <label style="flex:2">Scenario
+      <select id="scenario">
+        {% for key, sc in scenarios.items() %}<option value="{{ key }}">{{ sc.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label style="flex:1">Speed
+      <select id="speed"><option value="1">Real time</option><option value="5">Demo ×5</option><option value="10">Demo ×10</option></select>
+    </label>
+    <label class="check" style="flex:1"><input type="checkbox" id="share-location"> Share my location with my team</label>
+    <button id="start" style="min-width:120px">Start</button>
+  </div>
+</div>
+
+<div class="ecg-box card"><canvas id="ecg" width="1100" height="220"></canvas></div>
+
+<div class="stats card">
+  <div class="stat"><div class="k">Heart rate</div><div class="v" id="hr">–</div></div>
+  <div class="stat"><div class="k">Rhythm</div><div class="v" id="rhythm">–</div></div>
+  <div class="stat"><div class="k">Skin temp.</div><div class="v" id="temp">–</div></div>
+  <div class="stat"><div class="k">Humidity</div><div class="v" id="hum">–</div></div>
+  <div class="stat"><div class="k">Movement</div><div class="v" id="motion">–</div></div>
+  <div class="stat"><div class="k">ML model</div><div class="v" id="ml" style="font-size:1.05rem">–</div></div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>Alerts</h2>
+    <ul class="alerts" id="alerts"><li style="background:var(--ok-soft);color:var(--ok)">No alerts</li></ul>
+  </div>
+  <div class="card">
+    <h2>AI safety check</h2>
+    <div class="verdict" id="verdict">
+      <h3 id="verdict-title">Waiting for data</h3>
+      <p id="verdict-text" class="muted">The AI checks the readings when the session starts and when a new alert appears.</p>
+      <span id="verdict-source"></span>
+    </div>
+  </div>
+</div>
+<div id="saved" class="card" hidden></div>
+{% endblock %}
+{% block scripts %}
+<script>window.PG_RUNNING = {{ 'true' if running else 'false' }};</script>
+<script src="{{ url_for('static', filename='live.js') }}"></script>
+{% endblock %}

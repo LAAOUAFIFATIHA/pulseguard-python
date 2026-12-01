@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}AI coach{% endblock %}
+{% block content %}
+<h1>AI coach</h1>
+<p class="sub">Each job has its own route: tips prefer the model on this computer, long reports prefer the cloud,
+  and private notes never leave this computer unless you agree.</p>
+
+<div class="grid">
+  <div class="card">
+    <h2>Coaching tip</h2>
+    <p class="muted small">Uses your live readings. Start the live monitor first. Route: local first, cloud if needed.</p>
+    <button data-job="tip">Get a tip</button>
+    <pre class="answer" id="tip-answer"></pre>
+    <div id="tip-source"></div>
+  </div>
+  <div class="card">
+    <h2>Doctor report</h2>
+    <p class="muted small">A summary of one saved run to show your doctor. Route: cloud first, local if the cloud fails.</p>
+    <div class="row">
+      <select id="run-id" style="flex:1">
+        {% for r in runs %}<option value="{{ r.id }}">{{ r.started_at[:16].replace('T', ' ') }} · {{ (r.seconds // 60) }} min · {{ r.scenario }}</option>
+        {% else %}<option value="">No saved run yet</option>{% endfor %}
+      </select>
+      <button data-job="report">Write report</button>
+    </div>
+    <pre class="answer" id="report-answer"></pre>
+    <div id="report-source"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Private symptom note</h2>
+  <p class="muted small">Turned into tags ({{ tags | join(', ') }}). Route: on this computer only. The note is never saved.</p>
+  <textarea id="note" rows="3" placeholder="For example: I felt dizzy and my heart was racing after the hill."></textarea>
+  <p><button data-job="symptoms">Tag my note</button></p>
+  <pre class="answer" id="symptoms-answer"></pre>
+  <div id="symptoms-source"></div>
+</div>
+
+<div class="card">
+  <h2>Request log</h2>
+  <table>
+    <tr><th>Time</th><th>Job</th><th>Where it ran</th><th>Model</th><th>Time taken</th></tr>
+    {% for l in log %}
+    <tr><td>{{ l.at[11:19] }}</td><td>{{ l.job }}</td>
+      <td><span class="pill {{ l.source }}">{{ 'On this computer' if l.source == 'local' else 'In the cloud' }}</span></td>
+      <td class="small">{{ l.model }}</td><td>{{ '%.1f' % (l.ms / 1000) }} s</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No AI request yet.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const routes = { tip: "/api/coach/tip", report: "/api/coach/report", symptoms: "/api/coach/symptoms" };
+async function runJob(job, button, extra = {}) {
+  const out = document.getElementById(`${job}-answer`);
+  const src = document.getElementById(`${job}-source`);
+  button.disabled = true;
+  out.textContent = "Thinking…";
+  src.innerHTML = "";
+  const body = { run_id: Number(document.getElementById("run-id").value), note: document.getElementById("note").value, ...extra };
+  const { ok, data } = await post(routes[job], body);
+  button.disabled = false;
+  if (data.needs_cloud) {
+    out.textContent = data.error;
+    if (confirm("This note can't be processed on this computer. Send it to the cloud model?")) return runJob(job, button, { allow_cloud: true });
+    return;
+  }
+  if (!ok) { out.textContent = data.error; return; }
+  out.textContent = job === "symptoms" ? JSON.stringify(data.data, null, 2) : data.text;
+  src.innerHTML = sourceBadge(data.source, data.ms);
+}
+document.querySelectorAll("[data-job]").forEach((b) => b.addEventListener("click", () => runJob(b.dataset.job, b)));
+</script>
+{% endblock %}

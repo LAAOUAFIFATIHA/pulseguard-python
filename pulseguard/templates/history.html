@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<h1>History</h1>
+<p class="sub">Only 10-second summaries are saved, never raw ECG.</p>
+<div class="card">
+  <table>
+    <tr><th>Date</th><th>Scenario</th><th>Duration</th><th>Distance</th><th>Avg HR</th><th>Endurance</th><th>Rating</th><th>Alerts</th></tr>
+    {% for r in runs %}
+    <tr>
+      <td><a href="{{ url_for('run_detail', run_id=r.id) }}">{{ r.started_at[:16].replace('T', ' ') }}</a></td>
+      <td>{{ scenarios[r.scenario].label if r.scenario in scenarios else r.scenario }}</td>
+      <td>{{ '%d:%02d' % (r.seconds // 60, r.seconds % 60) }}</td>
+      <td>{{ '%.2f' % (r.distance_m / 1000) }} km</td>
+      <td>{{ r.avg_hr or '–' }}</td><td>{{ r.endurance }}</td>
+      <td>{{ '+' if r.rating_delta >= 0 }}{{ r.rating_delta }}</td>
+      <td>{% if r.urgent %}<span class="pill bad">Urgent</span>{% elif r.summary.events %}<span class="pill">{{ r.summary.events | length }}</span>{% else %}<span class="pill ok">None</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">No run yet. Start the live monitor, then press "Stop and save".</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

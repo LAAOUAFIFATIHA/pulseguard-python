@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1>❤️ PulseGuard</h1>
+<p class="sub">Smart running shirt + hybrid AI coach, in Python.</p>
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Email or username <input name="login" required autofocus autocomplete="username"></label>
+  <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
+  <button>Sign in</button>
+</form>
+<p>New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+<p class="small muted">PulseGuard is a training aid, not a medical device.</p>
+{% endblock %}

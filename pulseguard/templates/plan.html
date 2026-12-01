@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Plan a run{% endblock %}
+{% block content %}
+<h1>Plan a run</h1>
+<p class="sub">The AI returns the plan as strict JSON. A Python validator checks every safety rule; if one fails,
+  a rules-based plan is used instead and labelled as such.</p>
+
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="form-grid">
+    <label>Duration (minutes) <input type="number" name="minutes" min="20" max="150" value="{{ request.form.minutes or 40 }}"></label>
+    <label>Level
+      <select name="level">{% for key in levels %}<option value="{{ key }}" {{ 'selected' if key == (request.form.level or user.level) }}>{{ key | capitalize }}</option>{% endfor %}</select>
+    </label>
+    <label>Air temperature (°C) <input type="number" name="temp_c" min="-10" max="50" value="{{ request.form.temp_c or 22 }}"></label>
+    <label>Humidity (%) <input type="number" name="humidity" min="0" max="100" value="{{ request.form.humidity or 50 }}"></label>
+    <label>Start hour <input type="number" name="start_hour" min="0" max="23" value="{{ request.form.start_hour or 18 }}"></label>
+  </div>
+  <label class="check"><input type="checkbox" name="walk_breaks" checked> Walk breaks</label>
+  <button>Make my plan</button>
+</form>
+
+{% if plan %}
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">{{ plan.title }} · {{ plan.minutes }} min</h2>
+    <span class="pill {{ 'cloud' if 'cloud' in plan.source else 'local' if 'local' in plan.source else '' }}">
+      {{ 'Made by the ' ~ plan.source if plan.source != 'rules' else 'Rules-based plan' }}</span>
+  </div>
+  <table style="margin-top:1rem">
+    <tr><th>Start</th><th>Segment</th><th>Duration</th><th>Zone</th><th>Pace</th><th>Note</th></tr>
+    {% for s in plan.segments %}
+    <tr><td>{{ '%d:%02d' % (s.startMinute | int, ((s.startMinute * 60) | int) % 60) }}</td><td><strong>{{ s.type }}</strong></td>
+      <td>{{ '%d:%02d' % (s.durationSec // 60, s.durationSec % 60) }}</td><td>{{ s.targetZone }}</td>
+      <td>{{ s.paceHint }}</td><td class="small">{{ s.note }}</td></tr>
+    {% endfor %}
+  </table>
+  {% for n in plan.notes %}<p class="small muted">{{ n }}</p>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

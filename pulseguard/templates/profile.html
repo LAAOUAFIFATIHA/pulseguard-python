@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<h1>{{ user.name }}</h1>
+<p class="sub">@{{ user.username }} · {{ runs | length }} runs</p>
+
+<div class="grid">
+  <div class="card">
+    <h2>Rating: {{ rank.label }}</h2>
+    <div class="stat" style="margin-bottom:.8rem"><div class="k">Points</div><div class="v">{{ user.rating }}</div></div>
+    <div class="bar"><span style="width:{{ (rank.progress * 100) | round }}%"></span></div>
+    <p class="small muted">{% if rank.next_rank %}{{ rank.to_next_rank }} points to {{ rank.next_rank }}.{% else %}Top rank reached.{% endif %}
+      Best: {{ user.rating_peak }}.</p>
+  </div>
+  <div class="card">
+    <h2>Personal records</h2>
+    <table>
+      <tr><td>Longest run</td><td>{{ '%.2f' % (records.longest_m / 1000) }} km</td></tr>
+      <tr><td>Fastest 1 km</td><td>{{ '%d:%02d' % (records.fastest_1k // 60, records.fastest_1k % 60) if records.fastest_1k else '–' }}</td></tr>
+      <tr><td>Fastest 5 km</td><td>{{ '%d:%02d' % (records.fastest_5k // 60, records.fastest_5k % 60) if records.fastest_5k else '–' }}</td></tr>
+      <tr><td>Best endurance score</td><td>{{ records.best_endurance }}</td></tr>
+      <tr><td>Longest streak</td><td>{{ records.longest_streak }} days</td></tr>
+      <tr><td>Most runs in a week</td><td>{{ records.most_runs_week }}</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Badges</h2>
+  <div class="badges">
+    {% for b in badges %}
+    <div class="badge {{ 'locked' if not b.earned }}" title="{{ b.desc }}">
+      <div class="icon">{{ b.icon }}</div>
+      <div class="name">{{ b.name }}</div>
+      <div class="small" style="color:{{ b.color }};font-weight:600">{{ b.rarity_label }}</div>
+      <div class="small muted">{{ b.desc }}</div>
+      {% if not b.earned %}<div class="bar" style="margin-top:.4rem"><span style="width:{{ (b.progress * 100) | round }}%"></span></div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<form class="card" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>My profile</h2>
+  <p class="small muted">Age and resting heart rate personalise the alert thresholds.</p>
+  <div class="form-grid">
+    <label>Name <input name="name" value="{{ user.name }}" maxlength="40"></label>
+    <label>Age <input type="number" name="age" min="13" max="100" value="{{ user.age or '' }}"></label>
+    <label>Sex <select name="sex"><option value="">Prefer not to say</option>
+      <option value="female" {{ 'selected' if user.sex == 'female' }}>Female</option><option value="male" {{ 'selected' if user.sex == 'male' }}>Male</option></select></label>
+    <label>Running level <select name="level">{% for l in ['starting', 'casual', 'regular', 'competitive'] %}<option value="{{ l }}" {{ 'selected' if user.level == l }}>{{ l | capitalize }}</option>{% endfor %}</select></label>
+    <label>Resting heart rate <input type="number" name="resting_hr" min="30" max="120" value="{{ user.resting_hr or '' }}"></label>
+  </div>
+  <label class="check"><input type="checkbox" name="share_status" {{ 'checked' if user.share_status }}> Share my live status with my team</label>
+  <button>Save</button>
+  <p class="small muted">Your alert thresholds: fast at rest above {{ rules.tachy_rest }} bpm, slow below {{ rules.brady }} bpm,
+    exercise zone {{ rules.zone_min }}–{{ rules.zone_max }} bpm, danger above {{ rules.max_hr }} bpm.</p>
+</form>
+
+<div class="card">
+  <h2>My data</h2>
+  <p><a class="btn ghost" href="{{ url_for('export_data') }}">Download all my data (JSON)</a></p>
+  <form method="post" action="{{ url_for('delete_account') }}" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="confirm" placeholder="Type DELETE" style="max-width:180px">
+    <button>Delete my account and all my data</button>
+  </form>
+</div>
+{% endblock %}
